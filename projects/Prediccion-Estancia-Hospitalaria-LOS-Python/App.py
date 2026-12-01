@@ -2,12 +2,18 @@ from pyspark.sql import SparkSession
 from pyspark.sql.functions import *
 from pyspark.sql.types import *
 
+import os
+import shutil
+
 from pyspark.ml.feature import StringIndexer
 from pyspark.ml.feature import VectorAssembler
 from pyspark.ml.feature import StandardScaler
 from pyspark.ml.regression import RandomForestRegressor
 from pyspark.ml.evaluation import RegressionEvaluator
 from pyspark.ml import Pipeline
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+HDFS_AVAILABLE = shutil.which("hdfs") is not None
 
 # ============================================================
 # CREATE SPARK SESSION
@@ -23,9 +29,14 @@ spark.sparkContext.setLogLevel("WARN")
 # LOAD DATA FROM HDFS
 # ============================================================
 
-input_path = "hdfs:///user/hdoop/hospital/input/hospital_covid_data.csv"
+input_path = os.environ.get(
+    "HOSPITAL_INPUT",
+    "hdfs:///user/hdoop/hospital/input/hospital_covid_data.csv"
+    if HDFS_AVAILABLE
+    else os.path.join(BASE_DIR, "Data", "hospital_covid_data.csv")
+)
 
-print("Loading dataset from HDFS...")
+print(f"Loading dataset from {input_path}...")
 
 # Infer schema automatically
 
@@ -220,7 +231,12 @@ print(f"R2  : {r2}")
 # SAVE PROCESSED DATA
 # ============================================================
 
-output_path = "hdfs:///user/hdoop/hospital/output/predictions"
+output_path = os.environ.get(
+    "HOSPITAL_OUTPUT",
+    "hdfs:///user/hdoop/hospital/output/predictions"
+    if HDFS_AVAILABLE
+    else os.path.join(BASE_DIR, "output", "predictions")
+)
 
 predictions.select(
     TARGET_COLUMN,
@@ -233,7 +249,12 @@ print("Predictions saved to HDFS")
 # SAVE MODEL
 # ============================================================
 
-model_path = "hdfs:///user/hdoop/hospital/output/model"
+model_path = os.environ.get(
+    "HOSPITAL_MODEL",
+    "hdfs:///user/hdoop/hospital/output/model"
+    if HDFS_AVAILABLE
+    else os.path.join(BASE_DIR, "output", "model")
+)
 
 model.write().overwrite().save(model_path)
 
