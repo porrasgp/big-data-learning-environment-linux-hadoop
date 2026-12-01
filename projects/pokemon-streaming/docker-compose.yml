@@ -1,0 +1,153 @@
+# Pipeline de streaming: producer -> Kafka (+ZooKeeper) -> Spark Structured Streaming
+#
+#   make up   (usa podman-compose en modo rootless)
+#
+# Modo host para esquivar el desajuste Podman 6 / netavark 1.17 de esta máquina.
+# Puertos en tu máquina:
+#   9092/29092  Kafka     2181  ZooKeeper     8080  Spark Master UI
+#   8081  Spark Worker UI  4040  Spark Job UI  8085  Kafka UI (--profile ui)
+
+x-spark-common: &spark-common
+  image: docker.io/apache/spark:3.5.3-scala2.12-java17-python3-ubuntu
+  user: root                       # necesario para escribir en el volumen compartido de checkpoints
+  volumes:
+    - checkpoints:/checkpoints
+
+services:
+  # ---------------------------------------------------------------- ZooKeeper
+  zookeeper:
+    image: docker.io/confluentinc/cp-zookeeper:7.5.3
+    container_name: zookeeper
+    network_mode: host
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_ADMIN_ENABLE_SERVER: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "cub zk-ready localhost:2181 10"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # -------------------------------------------------------------------- Kafka
+  # Dos listeners: INTERNAL para los contenedores (localhost:29092) y EXTERNAL para tu PC (localhost:9092)
+  kafka:
+    image: docker.io/confluentinc/cp-kafka:7.5.3
+    container_name: kafka
+    network_mode: host
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: localhost:2181
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://localhost:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"        # los topics se crean explícitamente abajo
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:29092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # Crea los topics y termina
+  kafka-init:
+    image: docker.io/confluentinc/cp-kafka:7.5.3
+    container_name: kafka-init
+    network_mode: host
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        kafka-topics --bootstrap-server localhost:29092 --create --if-not-exists --topic pokemon.battles --partitions 3 --replication-factor 1
+        kafka-topics --bootstrap-server localhost:29092 --create --if-not-exists --topic pokemon.alerts  --partitions 1 --replication-factor 1
+        kafka-topics --bootstrap-server localhost:29092 --list
+
+  # ----------------------------------------------------------------- Productor
+
+  producer:
+    build:
+      context: .
+      dockerfile: producer/Dockerfile
+    container_name: producer
+    network_mode: host
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP: localhost:29092
+      TOPIC: pokemon.battles
+      INTERVAL_SECONDS: "2"
+    restart: unless-stopped
+
+  # -------------------------------------------------------------------- Spark
+
+  spark-master:
+    <<: *spark-common
+    container_name: spark-master
+    network_mode: host
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    environment:
+      SPARK_MASTER_HOST: localhost
+
+  spark-worker:
+    <<: *spark-common
+    container_name: spark-worker
+    network_mode: host
+    depends_on:
+      - spark-master
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://localhost:7077
+    environment:
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 1g
+
+  # Lanza el job de streaming (modo cliente: el driver corre en este contenedor)
+  spark-job:
+    <<: *spark-common
+    container_name: spark-job
+    network_mode: host
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      spark-worker:
+        condition: service_started
+    volumes:
+      - checkpoints:/checkpoints
+      - ./spark:/app:ro,z
+    environment:
+      KAFKA_BOOTSTRAP: localhost:29092
+      INPUT_TOPIC: pokemon.battles
+      ALERT_TOPIC: pokemon.alerts
+      CHECKPOINT_DIR: /checkpoints
+      STARTING_OFFSETS: latest
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master=spark://localhost:7077
+      - --packages=org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+      - --conf=spark.jars.ivy=/tmp/.ivy2
+      - --conf=spark.driver.host=localhost
+      - --conf=spark.driver.bindAddress=0.0.0.0
+      - --conf=spark.cores.max=2
+      - /app/streaming_job.py
+    restart: on-failure
+
+  # --------------------------------------------- Opcional: interfaz web de Kafka
+  kafka-ui:
+    image: docker.io/provectuslabs/kafka-ui:v0.7.2
+    container_name: kafka-ui
+    network_mode: host
+    profiles: ["ui"]
+    depends_on:
+      - kafka
+    environment:
+      SERVER_PORT: "8085"
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: localhost:29092
+
+volumes:
+  checkpoints:
