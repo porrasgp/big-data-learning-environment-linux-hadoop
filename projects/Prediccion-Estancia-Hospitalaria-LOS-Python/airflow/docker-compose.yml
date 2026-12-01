@@ -24,7 +24,10 @@ services:
   # Airflow - Inicialización
   # ============================================================
   airflow-init:
-    build: .
+    build:
+      context: .
+      args:
+        AIRFLOW_UID: ${AIRFLOW_UID:-1000}
     container_name: airflow_init
     depends_on:
       postgres:
@@ -56,7 +59,10 @@ services:
   # Airflow Webserver
   # ============================================================
   airflow-webserver:
-    build: .
+    build:
+      context: .
+      args:
+        AIRFLOW_UID: ${AIRFLOW_UID:-1000}
     container_name: airflow_webserver
     depends_on:
       postgres:
@@ -83,7 +89,10 @@ services:
   # Airflow Scheduler
   # ============================================================
   airflow-scheduler:
-    build: .
+    build:
+      context: .
+      args:
+        AIRFLOW_UID: ${AIRFLOW_UID:-1000}
     container_name: airflow_scheduler
     depends_on:
       postgres:
@@ -103,27 +112,6 @@ services:
       - ./logs:/opt/airflow/logs
       - ./plugins:/opt/airflow/plugins
       - ../:/opt/airflow/projects
-
-  # ============================================================
-  # Streamlit
-  # ============================================================
-  streamlit:
-    image: python:3.11
-    container_name: streamlit
-    working_dir: /app
-    volumes:
-      - ../:/app
-    ports:
-      - "8501:8501"
-    command:
-      - bash
-      - -c
-      - |
-        pip install --no-cache-dir -r requirements.txt
-        streamlit run streamlit_app.py --server.address=0.0.0.0
-    depends_on:
-      - airflow-webserver
-    restart: unless-stopped
 
 # ============================================================
 # Volúmenes

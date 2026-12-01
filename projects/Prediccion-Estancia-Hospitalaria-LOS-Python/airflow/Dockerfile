@@ -1,10 +1,18 @@
 FROM apache/airflow:2.10.5-python3.11
 
+ARG AIRFLOW_UID=1000
+
 ENV AIRFLOW_HOME=/opt/airflow
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 
 USER root
+
+# ------------------------------------------------------------
+# Ajustar UID para que los volúmenes montados sean escribibles
+# ------------------------------------------------------------
+RUN usermod -u "${AIRFLOW_UID}" airflow && \
+    chown -R airflow:root /opt/airflow /home/airflow
 
 # ------------------------------------------------------------
 # Java (requerido por Spark) y utilidades de descarga
