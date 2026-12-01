@@ -369,4 +369,9 @@ I --> J
 
 ---
 
+## Manual de ejecución
+
+El paso a paso con HDFS, ejecución local, Airflow y resolución de problemas está
+en [`MANUAL_EJECUCION.md`](MANUAL_EJECUCION.md).
+
 
