@@ -1,18 +1,27 @@
 import os
 import pandas as pd
+import shutil
 import subprocess
 
 # ============================================================
 # LOCAL PATH
 # ============================================================
 
-LOCAL_FOLDER = "/home/hdoop/big-data-learning-environment-linux-hadoop/projects/Prediccion-Estancia-Hospitalaria-LOS-Python/Data"
+LOCAL_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data")
 
 # ============================================================
 # HDFS PATH
 # ============================================================
 
 HDFS_PATH = "/user/hdoop/hospital/input"
+
+# Upload to HDFS only when the Hadoop client is available
+HDFS_AVAILABLE = shutil.which("hdfs") is not None
+
+if HDFS_AVAILABLE:
+    subprocess.run(f"hdfs dfs -mkdir -p {HDFS_PATH}", shell=True)
+else:
+    print("hdfs command not found: CSV files will only be generated locally")
 
 # ============================================================
 # GET XLSX FILES
@@ -59,6 +68,9 @@ for file_name in xlsx_files:
     df.to_csv(csv_path, index=False)
 
     print(f"CSV created: {csv_path}")
+
+    if not HDFS_AVAILABLE:
+        continue
 
     # ========================================================
     # REMOVE OLD FILE FROM HDFS
