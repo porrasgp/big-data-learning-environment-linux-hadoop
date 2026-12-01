@@ -1,0 +1,4 @@
+# Para ejecutar el productor y los scripts fuera de Docker
+confluent-kafka>=2.3
+# Solo si quieres correr el job de Spark sin Docker (requiere Java 17)
+pyspark==3.5.3
