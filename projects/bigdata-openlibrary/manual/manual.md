@@ -107,7 +107,7 @@ reportlab==5.1.0
 
 ## 3. Preparación del entorno
 
-Los scripts detectan Java, Hadoop, el venv y los binarios de PostgreSQL de forma automática. Si falta algo, lo instalan: Java (Amazon Corretto 17), Hadoop 3.5.0, venv con `requirements.txt`, binarios PostgreSQL mediante `pgserver`, PGDATA, rol/base y directorios HDFS. Las descargas se guardan en `$HOME/Desktop/opt` (o `$HOME/opt` si no existe Desktop). Si tu instalación está en otras rutas, usa variables de override:
+Los scripts detectan Java, Hadoop, el venv y los binarios de PostgreSQL de forma automática. Si falta algo, lo instalan: Java (Amazon Corretto 17), Hadoop 3.5.0, venv con `requirements.txt`, binarios PostgreSQL mediante `pgserver`, PGDATA, rol/base y directorios HDFS. Las herramientas y las descargas se guardan dentro del repositorio, en `projects/bigdata-installer/tools`. Si tu instalación está en otras rutas, usa variables de override:
 
 ```bash
 # Ejemplos: solo si tus rutas son distintas; NO copies estos valores tal cual.
@@ -133,11 +133,11 @@ No hace falta exportar nada si todo está en las rutas habituales. En esta máqu
 
 | Variable | Valor detectado |
 |---|---|
-| Java | `/home/datalab/Desktop/opt/jdk-17.0.21+9` |
-| Hadoop | `/home/datalab/Desktop/opt/hadoop-3.5.0` |
-| Venv | `/home/datalab/Desktop/venv-bigdata` |
-| PGBIN | `/home/datalab/Desktop/venv-pgtest/lib/python3.12/site-packages/pgserver/pginstall/bin` |
-| PGDATA | `/home/datalab/pgdata` (enlace a `/home/datalab/Desktop/opt/pgdata`) |
+| Java | `/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/jdk-17.0.21+9` |
+| Hadoop | `/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/hadoop-3.5.0` |
+| Venv | `/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/venv-bigdata` |
+| PGBIN | `/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/venv-pgtest/lib/python3.12/site-packages/pgserver/pginstall/bin` |
+| PGDATA | `/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/pgdata` |
 | PGUSER / PGDATABASE | `datalab` |
 
 Para verificar la detección y dejar la terminal lista para los demás pasos, ejecuta esto **una vez en cada terminal**:
@@ -167,7 +167,7 @@ PostgreSQL escucha en `5432` con su propio protocolo: si abres `http://localhost
 Instalación inicial (una sola vez):
 
 ```bash
-PGADMIN_DIR="$HOME/Desktop/venv-pgadmin"
+PGADMIN_DIR="/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/venv-pgadmin"
 python3 -m venv "$PGADMIN_DIR"
 "$PGADMIN_DIR/bin/python3" -m pip install -U pip
 "$PGADMIN_DIR/bin/python3" -m pip install "pgadmin4==9.18"
@@ -199,7 +199,7 @@ PGADMIN_SETUP_PASSWORD='admin123' \
 Arranque (cada vez que quieras usarlo):
 
 ```bash
-PGADMIN_DIR="$HOME/Desktop/venv-pgadmin"
+PGADMIN_DIR="/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/venv-pgadmin"
 nohup "$PGADMIN_DIR/bin/pgadmin4" > /tmp/pgadmin.log 2>&1 &
 echo $! > /tmp/pgadmin.pid
 curl -fsSL http://127.0.0.1:5050/ >/dev/null && echo "pgAdmin listo"
@@ -298,7 +298,7 @@ El destino es:
 
 Dentro están los cinco CSV del gold. El script:
 
-1. Comprueba que HDFS responda. Si las rutas de `hdfs-site.xml` no existen, las enlaza con un HDFS ya formateado en `~/Desktop/hdfs` o `~/hdfs`; si no hay ninguno, crea y formatea uno vacío. Después arranca NameNode y DataNode.
+1. Comprueba que HDFS responda. Si las rutas de `hdfs-site.xml` no existen, las enlaza con un HDFS ya formateado en `projects/bigdata-installer/tools/hdfs`; si no hay ninguno, crea y formatea uno vacío. Después arranca NameNode y DataNode.
 2. Crea la carpeta de destino.
 3. Sube cada CSV con `hdfs dfs -put -f`.
 4. Compara el tamaño local con `hdfs dfs -du`.
@@ -312,8 +312,8 @@ No hace falta hacerlo a mano: `ol_asegurar_hdfs` ya lo hace. Si aun así quieres
 
 ```bash
 # Solo si ol_detectar_java / ol_detectar_hadoop no funcionan:
-export JAVA_HOME=/home/datalab/Desktop/opt/jdk-17.0.21+9
-export HADOOP_HOME=/home/datalab/Desktop/opt/hadoop-3.5.0
+export JAVA_HOME=/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/jdk-17.0.21+9
+export HADOOP_HOME=/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/hadoop-3.5.0
 export HADOOP_CONF_DIR=$HADOOP_HOME/etc/hadoop
 export PATH=$JAVA_HOME/bin:$HADOOP_HOME/bin:$HADOOP_HOME/sbin:$PATH
 hdfs --daemon start namenode
@@ -323,7 +323,7 @@ hdfs dfsadmin -safemode leave
 
 ## 6. Paso 3: cargar el gold en PostgreSQL
 
-El orquestador lo deja listo: `ol_detectar_pg` busca un PGDATA existente en `$HOME/pgdata`, `$HOME/Desktop/opt/pgdata`, `$HOME/Desktop/pgdata` o `$HOME/opt/pgdata`; si no hay ninguno, ejecuta `initdb` en `$HOME/pgdata`. Después `ol_asegurar_roles_pg` crea el rol `PGUSER` y la base `PGDATABASE` conectando como `postgres` cuando hace falta.
+El orquestador lo deja listo: `ol_detectar_pg` busca un PGDATA existente en `projects/bigdata-installer/tools/pgdata`; si no hay ninguno, ejecuta `initdb` en ese mismo directorio. Después `ol_asegurar_roles_pg` crea el rol `PGUSER` y la base `PGDATABASE` conectando como `postgres` cuando hace falta.
 
 Si prefieres hacerlo a mano, usa siempre los valores detectados:
 
@@ -458,7 +458,7 @@ Entregable mínimo: pipeline reproducible, una transformación o validación pro
 | `hdfs dfs -ls /` falla | JAVA_HOME/HADOOP_HOME ausentes o daemon apagado | Exportar las variables, arrancar NameNode y DataNode, salir de safemode |
 | `psql` dice que las tablas ya existen | Esquema previo | `"$VENV/bin/python3" postgres/cargar_gold.py --reiniciar` |
 | psycopg no puede conectar | Variables de conexión incorrectas | Revisar `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` y usar `"$PGBIN/pg_isready"` |
-| HDFS dice que el storage directory no existe | `hdfs-site.xml` apunta a una ruta ausente | El orquestador la enlaza con `~/Desktop/hdfs`; o exportar `OL_HDFS_DATA_DIR=/home/datalab/Desktop/hdfs` |
+| HDFS dice que el storage directory no existe | `hdfs-site.xml` apunta a una ruta ausente | El orquestador la enlaza con `projects/bigdata-installer/tools/hdfs`; o exportar `OL_HDFS_DATA_DIR=<repo>/projects/bigdata-installer/tools/hdfs` |
 | `pg_ctl` dice que no existe pgdata | PGDATA no inicializado | `ol_detectar_pg` busca uno o ejecuta `initdb`; exporta `OL_PGDATA` si quieres otra ruta |
 | `psql` dice que el rol no existe | Falta el rol `PGUSER` | `ol_asegurar_roles_pg` conecta como `postgres`; exporta `OL_PGADMIN` si hace falta |
 | El PDF sale con caracteres raros | Generador antiguo basado en `enscript` | Usar `bash manual/generar_pdf.sh`, que genera el PDF con ReportLab y fuentes UTF-8 |
@@ -599,7 +599,7 @@ bash hdfs/cargar_gold.sh "$(date +%F)" --verificar-hash
 "$PGBIN/psql" -v ON_ERROR_STOP=1 -d "$PGDATABASE" -f sql/consultas.sql
 
 # Ver PostgreSQL en el navegador (opcional)
-PGADMIN_DIR="$HOME/Desktop/venv-pgadmin"
+PGADMIN_DIR="/home/datalab/Desktop/big-data-learning-environment-linux-hadoop/projects/bigdata-installer/tools/venv-pgadmin"
 nohup "$PGADMIN_DIR/bin/pgadmin4" > /tmp/pgadmin.log 2>&1 &
 echo $! > /tmp/pgadmin.pid
 # Firefox: http://127.0.0.1:5050/  (admin@example.com / admin123)
