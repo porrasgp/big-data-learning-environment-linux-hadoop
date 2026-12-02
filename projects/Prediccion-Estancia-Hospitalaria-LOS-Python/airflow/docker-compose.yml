@@ -1,10 +1,12 @@
+name: hospital_airflow
+
 services:
 
   # ============================================================
   # PostgreSQL
   # ============================================================
   postgres:
-    image: postgres:15
+    image: docker.io/library/postgres:15
     container_name: airflow_postgres
     environment:
       POSTGRES_USER: airflow
@@ -24,10 +26,11 @@ services:
   # Airflow - Inicialización
   # ============================================================
   airflow-init:
+    userns_mode: keep-id
     build:
       context: .
       args:
-        AIRFLOW_UID: ${AIRFLOW_UID:-1000}
+        AIRFLOW_UID_BUILD: ${AIRFLOW_UID:-1000}
     container_name: airflow_init
     depends_on:
       postgres:
@@ -35,8 +38,9 @@ services:
     environment:
       AIRFLOW_HOME: /opt/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
     command:
       - bash
       - -c
@@ -48,21 +52,23 @@ services:
           --lastname User \
           --role Admin \
           --email admin@example.com \
-          --password admin || true
+          --password "$${AIRFLOW_ADMIN_PASSWORD}" || true
     volumes:
-      - ./dags:/opt/airflow/dags
-      - ./logs:/opt/airflow/logs
-      - ./plugins:/opt/airflow/plugins
-      - ../:/opt/airflow/projects
+      - ./dags:/opt/airflow/dags:z
+      - ./scripts:/opt/airflow/scripts:ro,z
+      - ./logs:/opt/airflow/logs:z
+      - ./plugins:/opt/airflow/plugins:z
+      - ../:/opt/airflow/projects:z
 
   # ============================================================
   # Airflow Webserver
   # ============================================================
   airflow-webserver:
+    userns_mode: keep-id
     build:
       context: .
       args:
-        AIRFLOW_UID: ${AIRFLOW_UID:-1000}
+        AIRFLOW_UID_BUILD: ${AIRFLOW_UID:-1000}
     container_name: airflow_webserver
     depends_on:
       postgres:
@@ -75,24 +81,26 @@ services:
     environment:
       AIRFLOW_HOME: /opt/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
     command:
       - webserver
     volumes:
-      - ./dags:/opt/airflow/dags
-      - ./logs:/opt/airflow/logs
-      - ./plugins:/opt/airflow/plugins
-      - ../:/opt/airflow/projects
+      - ./dags:/opt/airflow/dags:z
+      - ./scripts:/opt/airflow/scripts:ro,z
+      - ./logs:/opt/airflow/logs:z
+      - ./plugins:/opt/airflow/plugins:z
+      - ../:/opt/airflow/projects:z
 
   # ============================================================
   # Airflow Scheduler
   # ============================================================
   airflow-scheduler:
+    userns_mode: keep-id
     build:
       context: .
       args:
-        AIRFLOW_UID: ${AIRFLOW_UID:-1000}
+        AIRFLOW_UID_BUILD: ${AIRFLOW_UID:-1000}
     container_name: airflow_scheduler
     depends_on:
       postgres:
@@ -103,15 +111,16 @@ services:
     environment:
       AIRFLOW_HOME: /opt/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
     command:
       - scheduler
     volumes:
-      - ./dags:/opt/airflow/dags
-      - ./logs:/opt/airflow/logs
-      - ./plugins:/opt/airflow/plugins
-      - ../:/opt/airflow/projects
+      - ./dags:/opt/airflow/dags:z
+      - ./scripts:/opt/airflow/scripts:ro,z
+      - ./logs:/opt/airflow/logs:z
+      - ./plugins:/opt/airflow/plugins:z
+      - ../:/opt/airflow/projects:z
 
 # ============================================================
 # Volúmenes

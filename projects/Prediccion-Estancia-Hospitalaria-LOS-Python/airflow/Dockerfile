@@ -1,6 +1,6 @@
-FROM apache/airflow:2.10.5-python3.11
+FROM docker.io/apache/airflow:2.10.5-python3.11
 
-ARG AIRFLOW_UID=1000
+ARG AIRFLOW_UID_BUILD=1000
 
 ENV AIRFLOW_HOME=/opt/airflow
 ENV PYTHONUNBUFFERED=1
@@ -11,7 +11,7 @@ USER root
 # ------------------------------------------------------------
 # Ajustar UID para que los volúmenes montados sean escribibles
 # ------------------------------------------------------------
-RUN usermod -u "${AIRFLOW_UID}" airflow && \
+RUN usermod -u "${AIRFLOW_UID_BUILD}" airflow && \
     chown -R airflow:root /opt/airflow /home/airflow
 
 # ------------------------------------------------------------

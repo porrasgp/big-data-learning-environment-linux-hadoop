@@ -5,13 +5,17 @@ Contiene el DAG que orquesta el pipeline. Airflow lo detecta automáticamente si
 
 | Archivo | DAG | Tareas |
 |---|---|---|
-| `customer_pipeline.py` | `customer_etl_pipeline` | `start → customer_etl → end` |
+| `customer_pipeline.py` | `customer_etl_pipeline` | `start → check_hive → create_hive_table → customer_etl → verify_hive → end` |
 
 ## Comportamiento
 
-- `schedule="@daily"` y `catchup=False`: no reprocesa fechas pasadas.
+- `schedule=None` y `catchup=False`: se lanza a mano. Cámbialo a `@daily` si
+  quieres programarlo.
+- `check_hive` comprueba que Hive responde antes de crear la tabla.
+- `create_hive_table` ejecuta `hive/create_tables.sql`.
 - `customer_etl` usa `BashOperator` y ejecuta
   `spark-submit <proyecto>/spark_jobs/customer_etl.py`.
+- `verify_hive` cuenta filas por departamento en `hospital_db.covid_cleaned`.
 - La ruta del job se calcula desde la ubicación del DAG, no está escrita a mano.
 
 ## Ejecución manual
