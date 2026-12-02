@@ -79,8 +79,7 @@ def make_styles():
         ),
         "code": ParagraphStyle(
             "ManualCode", fontName="Courier", fontSize=7.6, leading=10,
-            textColor=colors.HexColor("#E2E8F0"), backColor=colors.HexColor("#0F172A"),
-            leftIndent=8, rightIndent=8, borderPadding=7, spaceBefore=3, spaceAfter=8,
+            textColor=colors.HexColor("#102A43"),
         ),
         "table_head": ParagraphStyle(
             "ManualTableHead", fontName="Helvetica-Bold", fontSize=7.8,
@@ -118,6 +117,24 @@ def table_rows(lines: list[str], styles):
     return table
 
 
+def code_block(text: str, styles):
+    """Draw a code block with a visible light box and dark text."""
+    block = Table(
+        [[Preformatted(text, styles["code"])]],
+        colWidths=[A4[0] - 4 * cm],
+        hAlign="LEFT",
+    )
+    block.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F0F4F8")),
+        ("BOX", (0, 0), (-1, -1), 0.35, colors.HexColor("#BCCCDC")),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    return block
+
+
 def markdown_story(source: Path, styles):
     lines = source.read_text(encoding="utf-8").splitlines()
     story = []
@@ -145,7 +162,7 @@ def markdown_story(source: Path, styles):
             flush_paragraph()
             flush_table()
             if in_code:
-                story.append(Preformatted("\n".join(code), styles["code"]))
+                story.append(code_block("\n".join(code), styles))
                 code.clear()
             in_code = not in_code
             continue
