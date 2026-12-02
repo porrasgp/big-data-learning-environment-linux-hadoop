@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Comando "hive" del stack.
+# Modo por defecto: Spark SQL (metastore Derby local, aislado por proyecto).
+# Para usar el Hive real instalado: export BIGDATA_HIVE_MODE=hive
+set -euo pipefail
+
+# Resuelve el enlace simbólico (tools/bin/hive -> bigdata-installer/bin/hive).
+_BIGDATA_BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+BIGDATA_TOOLS_DIR="${BIGDATA_TOOLS_DIR:-$(dirname "$_BIGDATA_BIN")/tools}"
+BIGDATA_ENV_FILE="${BIGDATA_ENV_FILE:-$BIGDATA_TOOLS_DIR/env.sh}"
+if [[ -f "$BIGDATA_ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$BIGDATA_ENV_FILE"
+fi
+
+MODE="${BIGDATA_HIVE_MODE:-spark}"
+
+# Hive 4 no admite "hive -e" sin HiveServer2: se usa Beeline en modo embebido
+# (jdbc:hive2://), que sí ejecuta -e, -f y el modo interactivo.
+if [[ "$MODE" == "hive" && -n "${HIVE_HOME:-}" && -x "$HIVE_HOME/bin/beeline" ]]; then
+  export JAVA_HOME="${JAVA11_HOME:-$JAVA_HOME}"
+  exec "$HIVE_HOME/bin/beeline" -u "jdbc:hive2://" "$@"
+fi
+
+if [[ -z "${SPARK_HOME:-}" || ! -x "$SPARK_HOME/bin/spark-sql" ]]; then
+  echo "No encuentro spark-sql. Ejecuta bigdata-installer/install.sh" >&2
+  exit 127
+fi
+exec "$SPARK_HOME/bin/spark-sql" "$@"
