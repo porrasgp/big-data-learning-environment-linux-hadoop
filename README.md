@@ -26,11 +26,11 @@ Además incluye:
 
 # 🛠️ Tecnologías
 
-- 🐘 Hadoop 3.4.1
+- 🐘 Hadoop 3.5.0
 - 🐝 Hive 4.0.1
-- ⚡ Spark 3.5.3
+- ⚡ Spark 3.5.5
 - 🐧 Ubuntu
-- ☕ Java 11
+- ☕ Java 17 (Java 11 solo para el Hive real)
 
 ---
 
