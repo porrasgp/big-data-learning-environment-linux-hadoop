@@ -135,22 +135,27 @@ comando. Cámbiala fuera de un entorno de práctica.
 
 ## 6. Lanzar el DAG
 
-El DAG `customer_etl_pipeline` tiene `schedule="@daily"` y `catchup=False`. Para
-ejecutarlo una vez:
+El DAG `customer_etl_pipeline` tiene `schedule=None` y `catchup=False`: se lanza
+a mano. Para programarlo, cambia `schedule=None` por `schedule="@daily"`.
 
 ```bash
 airflow dags trigger customer_etl_pipeline
 airflow dags list-runs -d customer_etl_pipeline
 ```
 
-El DAG ejecuta `start → customer_etl → end`. La tarea `customer_etl` lanza:
+El DAG ejecuta:
 
-```bash
-spark-submit /ruta/al/proyecto/spark_jobs/customer_etl.py
+```text
+start → check_hive → create_hive_table → customer_etl → verify_hive → end
 ```
 
-`dags/customer_pipeline.py` calcula esa ruta a partir de la ubicación del DAG,
-así que no hay que editar rutas absolutas.
+- `check_hive` comprueba que `hive` o `beeline` responden.
+- `create_hive_table` ejecuta `hive/create_tables.sql`.
+- `customer_etl` lanza `spark-submit spark_jobs/customer_etl.py`.
+- `verify_hive` cuenta filas por departamento en `hospital_db.covid_cleaned`.
+
+Los wrappers están en `scripts/`. `dags/customer_pipeline.py` calcula las rutas
+a partir de la ubicación del DAG, así que no hay que editar rutas absolutas.
 
 ## 7. Resultado esperado
 

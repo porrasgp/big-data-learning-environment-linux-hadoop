@@ -538,6 +538,33 @@ def build():
         "Job http://localhost:4040 · Kafka UI (opcional) http://localhost:8085 con "
         "'docker compose --profile ui up -d'.", S["small"])]
 
+    st += [section("11", "Controlar el flujo con Airflow")]
+    st += [body(
+        "El proyecto incluye una instancia independiente de Airflow para controlar "
+        "el ciclo de vida del stack. Airflow no mantiene el streaming infinito como "
+        "una tarea: arranca, verifica y detiene los contenedores de "
+        "<b>pokemon-streaming</b> mediante Podman.")]
+    st += [body(
+        "La instancia usa el puerto <b>8082</b>. Antes de arrancarla, habilita el "
+        "socket de Podman en el host:")]
+    st += [Spacer(1, 4), code(
+        "systemctl --user enable --now podman.socket\n"
+        "cd airflow\n"
+        "AIRFLOW_UID=$(id -u) docker compose up --build -d")]
+    st += [Spacer(1, 6), body(
+        "Abre http://localhost:8082 con el usuario <b>admin</b> y la contraseña "
+        "definida en <b>AIRFLOW_ADMIN_PASSWORD</b> (por defecto, admin). El DAG "
+        "se llama <b>pokemon_streaming_control</b> y acepta las acciones "
+        "<b>start</b>, <b>verify</b>, <b>stop</b> y <b>clean</b>.")]
+    st += [Spacer(1, 4), code(
+        "docker compose exec airflow-scheduler airflow dags trigger \\\n+  pokemon_streaming_control --conf '{\"action\":\"start\",\"n_messages\":3}'\n"
+        "docker compose exec airflow-scheduler airflow dags trigger \\\n+  pokemon_streaming_control --conf '{\"action\":\"stop\"}'")]
+    st += [Spacer(1, 6), body(
+        "<b>start</b> comprueba Podman, levanta el stack, espera los topics y "
+        "consume alertas de ejemplo. <b>verify</b> comprueba un stack ya activo. "
+        "<b>stop</b> detiene los contenedores y <b>clean</b> también elimina los "
+        "volúmenes y checkpoints.")]
+
     doc.build(st)
     print(f"Generado: {OUT}")
 

@@ -531,7 +531,63 @@ ol_asegurar_postgres
 ol_asegurar_roles_pg
 
 # Todo desde cero (orquestador)
-bash ejecutar_todo_completo.sh
+    bash ejecutar_todo_completo.sh
+
+## 14. Orquestación con Airflow
+
+El proyecto incluye una instancia independiente de Airflow para ejecutar el
+flujo Medallion por tareas. Esta instancia usa el puerto `8081` y no comparte
+la base de metadatos ni los volúmenes con los otros proyectos.
+
+### 14.1. Arrancar Airflow
+
+Desde la raíz del proyecto:
+
+```bash
+cd airflow
+AIRFLOW_UID=$(id -u) docker compose up --build -d
+```
+
+Si Docker está emulado con Podman, puede usarse el mismo comando con Compose.
+Abre <http://localhost:8081> e inicia sesión con `admin` y la contraseña
+configurada en `AIRFLOW_ADMIN_PASSWORD` (por defecto, `admin`).
+
+### 14.2. DAG y tareas
+
+El DAG se llama `openlibrary_medallion` y se ejecuta manualmente. Las tareas
+son `preflight`, `convert_dumps`, `bronze`, `silver` y `gold`. Después del gold
+se ejecutan de forma independiente las ramas opcionales `publish_hdfs` y
+`load_postgres` → `verify_postgres`.
+
+Desde el scheduler se puede lanzar así:
+
+```bash
+docker compose exec airflow-scheduler airflow dags trigger openlibrary_medallion
+docker compose exec airflow-scheduler airflow dags list-runs -d openlibrary_medallion
+```
+
+Parámetros disponibles al lanzar el DAG:
+
+- `fecha`: fecha de partición para HDFS; vacío usa la fecha actual.
+- `skip_hdfs`: `true` omite la publicación en HDFS.
+- `skip_postgres`: `true` omite la carga y verificación en PostgreSQL.
+- `reiniciar`: `true` recrea el esquema PostgreSQL antes de cargarlo.
+
+Ejemplo:
+
+```bash
+docker compose exec airflow-scheduler airflow dags trigger openlibrary_medallion \
+  --conf '{"fecha":"2026-12-01","skip_hdfs":true,"reiniciar":true}'
+```
+
+Para detener la instancia sin borrar sus datos:
+
+```bash
+docker compose down
+```
+
+Usa `docker compose down -v` solo si también quieres borrar la base de
+metadatos de Airflow. Los datos del proyecto quedan en `airflow/runtime/`.
 
 # O paso a paso, ya con el bloque anterior cargado
 "$VENV/bin/python3" etl/01_bronze.py

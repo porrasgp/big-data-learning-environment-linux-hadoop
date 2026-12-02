@@ -160,7 +160,41 @@ ol_detectar_pg
 | `psql: rol no existe` | Falta el rol de `PGUSER` | Ejecuta `ol_asegurar_roles_pg` |
 | El PDF no se genera | Falta `reportlab` | `"$VENV/bin/python3" -m pip install -r requirements.txt` |
 
-## 7. Documentación relacionada
+## 7. Ejecutar con Airflow
+
+La carpeta `airflow/` contiene una instancia propia de Airflow 2.10.5 con Java
+17, Hadoop 3.5, Spark 3.5.3 y el venv del proyecto. El DAG
+`openlibrary_medallion` orquesta las mismas fases que `ejecutar_todo_completo.sh`
+sin modificar los scripts:
+
+```bash
+cd airflow
+AIRFLOW_UID=$(id -u) docker compose up --build -d
+```
+
+Interfaz: <http://localhost:8081> · usuario `admin` / contraseña `admin`.
+
+Tareas del DAG: `preflight → convert_dumps → bronze → silver → gold →
+publish_hdfs` y `load_postgres → verify_postgres`. Con `skip_hdfs=true` o
+`skip_postgres=true` puedes omitir una rama. `OL_FECHA` se pasa como parámetro
+`fecha`; vacío usa la fecha actual.
+
+```bash
+docker compose exec airflow-scheduler airflow dags list
+docker compose exec airflow-scheduler airflow dags trigger openlibrary_medallion
+docker compose logs -f airflow-scheduler
+```
+
+Detener:
+
+```bash
+docker compose down
+docker compose down -v   # borra también la base de Airflow
+```
+
+El detalle está en [`airflow/README.md`](airflow/README.md).
+
+## 8. Documentación relacionada
 
 - [`README.md`](README.md): visión general y estructura.
 - [`docs/flujo.md`](docs/flujo.md): diagramas del flujo de datos.

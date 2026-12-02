@@ -168,7 +168,42 @@ make logs-spark
 Si solo cambias el productor, no hace falta borrar los checkpoints. Si cambias
 las consultas de Spark, sí: el checkpoint guarda el plan anterior.
 
-## 8. Problemas frecuentes
+## 8. Ejecutar con Airflow
+
+La carpeta `airflow/` contiene una instancia propia de Airflow para controlar el
+ciclo de vida del stack. No ejecuta el stream infinito como una tarea: arranca,
+comprueba y detiene los contenedores.
+
+Requisito en el host:
+
+```bash
+systemctl --user enable --now podman.socket
+```
+
+Arranque:
+
+```bash
+cd airflow
+AIRFLOW_UID=$(id -u) docker compose up --build -d
+```
+
+Interfaz: <http://localhost:8082> · usuario `admin` / contraseña `admin`.
+
+El DAG `pokemon_streaming_control` acepta `action=start|verify|stop|clean` y
+`n_messages`. `start` levanta el stack con `podman-compose`, espera salud,
+verifica los topics y consume alertas de ejemplo. `stop` ejecuta `down`; `clean`
+ejecuta `down -v`.
+
+```bash
+docker compose exec airflow-scheduler airflow dags trigger pokemon_streaming_control \
+  --conf '{"action":"start","n_messages":3}'
+docker compose exec airflow-scheduler airflow dags trigger pokemon_streaming_control \
+  --conf '{"action":"stop"}'
+```
+
+Detalle completo en [`airflow/README.md`](airflow/README.md).
+
+## 9. Problemas frecuentes
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
@@ -180,7 +215,7 @@ las consultas de Spark, sí: el checkpoint guarda el plan anterior.
 | Solo procesa mensajes nuevos | `STARTING_OFFSETS=latest` | Usa `earliest` para releer el topic |
 | `podman-compose` falla por red | Desajuste Podman/netavark | Usa `make up`, que ya pasa `--root` y `--runroot` |
 
-## 9. Documentación relacionada
+## 10. Documentación relacionada
 
 - [`README.md`](README.md): explicación conceptual, variables y ejercicios.
 - [`producer/README.md`](producer/README.md): cómo se generan las batallas.

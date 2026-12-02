@@ -111,14 +111,23 @@ AIRFLOW_UID=$(id -u) docker compose up --build -d
 
 Abre <http://localhost:8080> y entra con `admin` / `admin`.
 
-El DAG se llama `hospital_ml_pipeline` y tiene dos tareas:
+El DAG se llama `hospital_ml_pipeline` y tiene tres tareas:
 
 1. `upload_excel_hdfs`: ejecuta `xlsx_to_hdfs_pipeline.py`.
 2. `train_model`: ejecuta `spark-submit App.py`.
+3. `verify_output`: comprueba que existen `output/predictions` y `output/model`.
 
-Actívalo o lánzalo manualmente desde la interfaz. Dentro del contenedor no hay
-cliente HDFS, así que el pipeline usa el modo local: genera el CSV en
-`/opt/airflow/projects/Data/` y entrena desde ahí.
+El DAG es manual (`schedule=None`), con `catchup=False` y
+`max_active_runs=1`. Actívalo o lánzalo desde la interfaz:
+
+```bash
+docker compose exec airflow-scheduler airflow dags trigger hospital_ml_pipeline
+docker compose exec airflow-scheduler airflow dags list-runs -d hospital_ml_pipeline
+```
+
+Dentro del contenedor no hay cliente HDFS, así que el pipeline usa el modo
+local: genera el CSV en `/opt/airflow/projects/Data/` y entrena desde ahí.
+Los wrappers están en `airflow/scripts/`.
 
 Para ver logs:
 

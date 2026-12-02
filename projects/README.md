@@ -4,12 +4,12 @@ Cada proyecto es independiente y tiene su propio manual de ejecución manual.
 Empieza por el manual del proyecto que quieras ejecutar; dentro de cada carpeta
 encontrarás un `README.md` que explica qué hace esa parte.
 
-| Proyecto | Tema | Manual |
-|---|---|---|
-| [`bigdata-openlibrary`](bigdata-openlibrary/) | ETL Medallion, HDFS, PostgreSQL y Open Library | [`MANUAL_EJECUCION.md`](bigdata-openlibrary/MANUAL_EJECUCION.md) |
-| [`pokemon-streaming`](pokemon-streaming/) | Kafka, ZooKeeper y Spark Structured Streaming | [`MANUAL_EJECUCION.md`](pokemon-streaming/MANUAL_EJECUCION.md) |
-| [`Prediccion-Estancia-Hospitalaria-LOS-Python`](Prediccion-Estancia-Hospitalaria-LOS-Python/) | Machine Learning con Spark MLlib sobre HDFS | [`MANUAL_EJECUCION.md`](Prediccion-Estancia-Hospitalaria-LOS-Python/MANUAL_EJECUCION.md) |
-| [`ETL_Airflow_Hive_Prediccion-Estancia-Hospitalaria-LOS-Python`](ETL_Airflow_Hive_Prediccion-Estancia-Hospitalaria-LOS-Python/) | Airflow, Hive y Spark para el dataset hospitalario | [`MANUAL_EJECUCION.md`](ETL_Airflow_Hive_Prediccion-Estancia-Hospitalaria-LOS-Python/MANUAL_EJECUCION.md) |
+| Proyecto | Tema | Airflow | Manual |
+|---|---|---|---|
+| [`bigdata-openlibrary`](bigdata-openlibrary/) | ETL Medallion, HDFS, PostgreSQL y Open Library | `airflow/` · puerto 8081 | [`MANUAL_EJECUCION.md`](bigdata-openlibrary/MANUAL_EJECUCION.md) |
+| [`pokemon-streaming`](pokemon-streaming/) | Kafka, ZooKeeper y Spark Structured Streaming | `airflow/` · puerto 8082 | [`MANUAL_EJECUCION.md`](pokemon-streaming/MANUAL_EJECUCION.md) |
+| [`Prediccion-Estancia-Hospitalaria-LOS-Python`](Prediccion-Estancia-Hospitalaria-LOS-Python/) | Machine Learning con Spark MLlib sobre HDFS | `airflow/` · puerto 8080 | [`MANUAL_EJECUCION.md`](Prediccion-Estancia-Hospitalaria-LOS-Python/MANUAL_EJECUCION.md) |
+| [`ETL_Airflow_Hive_Prediccion-Estancia-Hospitalaria-LOS-Python`](ETL_Airflow_Hive_Prediccion-Estancia-Hospitalaria-LOS-Python/) | Airflow, Hive y Spark para el dataset hospitalario | Airflow local · `dags/` | [`MANUAL_EJECUCION.md`](ETL_Airflow_Hive_Prediccion-Estancia-Hospitalaria-LOS-Python/MANUAL_EJECUCION.md) |
 | [Laboratorio 2](../Laboratorio%202/) | Ejercicio guiado de SQL con SQLite | [`MANUAL_EJECUCION.md`](../Laboratorio%202/MANUAL_EJECUCION.md) |
 
 ## Orden recomendado
@@ -19,6 +19,24 @@ encontrarás un `README.md` que explica qué hace esa parte.
 3. `Prediccion-Estancia-Hospitalaria-LOS-Python`: Spark local; HDFS es opcional.
 4. `ETL_Airflow_Hive_Prediccion-Estancia-Hospitalaria-LOS-Python`: requiere Airflow, Hive y Spark.
 5. `Laboratorio 2`: ejercicio de SQL; no necesita Spark ni Hadoop.
+
+## Airflow por proyecto
+
+Cada proyecto tiene su propia instancia de Airflow y su propio DAG; no comparten
+scheduler, base de metadatos ni puerto. Arranca solo la que necesites:
+
+```bash
+# bigdata-openlibrary
+cd projects/bigdata-openlibrary/airflow && docker compose up --build -d
+
+# pokemon-streaming (requiere podman.socket en el host)
+cd projects/pokemon-streaming/airflow && docker compose up --build -d
+
+# Prediccion-Estancia-Hospitalaria-LOS-Python
+cd projects/Prediccion-Estancia-Hospitalaria-LOS-Python/airflow && docker compose up --build -d
+```
+
+`ETL_Airflow_Hive_...` conserva su Airflow local y su DAG en `dags/`.
 
 ## Convenciones
 
