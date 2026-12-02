@@ -11,11 +11,17 @@ tabla Parquet en Hive.
 
 Por orden de prioridad:
 
-1. `HOSPITAL_INPUT` si está definida.
+1. `HOSPITAL_INPUT`, si está definida. Puede ser una ruta local que exista o una
+   URI `hdfs:///` o `file://`. Si la ruta no existe, el job termina con un
+   mensaje claro antes de arrancar Spark.
 2. `hdfs:///user/hdoop/hospital/input/hospital_covid_data.csv` si existe el
    comando `hdfs`.
 3. `../Prediccion-Estancia-Hospitalaria-LOS-Python/Data/hospital_covid_data.csv`
    en modo local.
+
+El job imprime la ruta que usa: `[customer_etl] CSV de entrada: ...`. Las rutas
+locales se convierten a `file://`, porque con `HADOOP_CONF_DIR` definido Spark
+resolvería una ruta sin esquema contra HDFS.
 
 ## Transformaciones
 
