@@ -8,17 +8,43 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECTS_DIR = os.path.dirname(os.path.dirname(BASE_DIR))
 HDFS_AVAILABLE = shutil.which("hdfs") is not None
 
-INPUT_PATH = os.environ.get(
-    "HOSPITAL_INPUT",
-    "hdfs:///user/hdoop/hospital/input/hospital_covid_data.csv"
-    if HDFS_AVAILABLE
-    else os.path.join(
-        PROJECTS_DIR,
-        "Prediccion-Estancia-Hospitalaria-LOS-Python",
-        "Data",
-        "hospital_covid_data.csv",
-    ),
+LOCAL_CSV = os.path.join(
+    PROJECTS_DIR,
+    "Prediccion-Estancia-Hospitalaria-LOS-Python",
+    "Data",
+    "hospital_covid_data.csv",
 )
+HDFS_CSV = "hdfs:///user/hdoop/hospital/input/hospital_covid_data.csv"
+
+
+def resolve_input_path() -> str:
+    """Devuelve una URI que Spark interpreta sin ambigüedad.
+
+    Prioridad: HOSPITAL_INPUT > HDFS (si hay comando hdfs) > CSV local.
+    Las rutas locales se convierten a file:// porque, con HADOOP_CONF_DIR
+    definido, Spark resuelve una ruta sin esquema contra HDFS.
+    """
+    explicit = os.environ.get("HOSPITAL_INPUT", "").strip()
+    if explicit:
+        if "://" in explicit:
+            return explicit
+        local = os.path.abspath(os.path.expanduser(explicit))
+        if os.path.isfile(local):
+            return "file://" + local
+        raise SystemExit(
+            f"HOSPITAL_INPUT={explicit} no es un archivo local existente.\n"
+            "Usa una ruta real, una URI hdfs:/// o quita la variable con "
+            "'unset HOSPITAL_INPUT'."
+        )
+    if HDFS_AVAILABLE:
+        return HDFS_CSV
+    if not os.path.isfile(LOCAL_CSV):
+        raise SystemExit(f"No encuentro el CSV de entrada: {LOCAL_CSV}")
+    return "file://" + LOCAL_CSV
+
+
+INPUT_PATH = resolve_input_path()
+print(f"[customer_etl] CSV de entrada: {INPUT_PATH}", flush=True)
 DATABASE = "hospital_db"
 TABLE = "covid_cleaned"
 
