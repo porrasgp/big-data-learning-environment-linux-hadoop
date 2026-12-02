@@ -18,6 +18,41 @@ Todos los comandos parten de la raíz del proyecto:
 cd projects/pokemon-streaming
 ```
 
+### 1.1. Java y Hadoop locales
+
+Las herramientas se instalan una sola vez con el repositorio
+[`bigdata-installer`](../bigdata-installer/), que deja Java, Hadoop,
+Spark, Hive y Airflow en `../bigdata-installer/tools` y genera un `env.sh` con las rutas. En
+cada terminal, cárgalo antes de usar el proyecto:
+
+```bash
+# Solo la primera vez, si aún no está instalado:
+#   cd ../bigdata-installer && ./install.sh
+source ../bigdata-installer/bin/env.sh
+```
+
+Comprueba que responden:
+
+```bash
+java -version
+hdfs version
+```
+
+Si `hdfs dfs -ls /` falla porque los demonios están parados, arráncalos y sal
+del modo seguro (el NameNode ya está formateado en `../bigdata-installer/tools/hdfs/`):
+
+```bash
+hdfs --daemon start namenode
+hdfs --daemon start datanode
+hdfs dfsadmin -safemode leave
+```
+
+Comprueba con `jps` (deben aparecer `NameNode` y `DataNode`) y con
+`hdfs dfs -ls /`.
+
+Este proyecto usa contenedores y no necesita Hadoop en el host; esta sección
+solo aplica si ejecutas Spark directamente en la máquina (paso 6).
+
 ## 2. Camino rápido con contenedores
 
 ```bash
@@ -207,6 +242,8 @@ Detalle completo en [`airflow/README.md`](airflow/README.md).
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
+| `hdfs: command not found` | El entorno no está cargado | `source ../bigdata-installer/bin/env.sh` |
+| `Name node is in safe mode` | HDFS arrancó en modo seguro | `hdfs dfsadmin -safemode leave` |
 | Spark no imprime nada | Está descargando el conector | Espera 30–60 s y mira `make logs-spark` |
 | `Initial job has not accepted any resources` | Worker sin recursos | Revisa <http://localhost:8080> y los límites del worker |
 | `NoBrokersAvailable` desde tu PC | Kafka aún arrancando o puerto incorrecto | Usa `localhost:9092` y espera 20 s |
