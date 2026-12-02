@@ -18,6 +18,42 @@ Todo se ejecuta desde la raíz del proyecto:
 cd projects/bigdata-openlibrary
 ```
 
+### 1.1. Java y Hadoop locales
+
+Las herramientas se instalan una sola vez con el repositorio
+[`bigdata-installer`](../bigdata-installer/), que deja Java, Hadoop,
+Spark, Hive y Airflow en `../bigdata-installer/tools` y genera un `env.sh` con las rutas. En
+cada terminal, cárgalo antes de usar el proyecto:
+
+```bash
+# Solo la primera vez, si aún no está instalado:
+#   cd ../bigdata-installer && ./install.sh
+source ../bigdata-installer/bin/env.sh
+```
+
+Comprueba que responden:
+
+```bash
+java -version
+hdfs version
+```
+
+Si `hdfs dfs -ls /` falla porque los demonios están parados, arráncalos y sal
+del modo seguro (el NameNode ya está formateado en `../bigdata-installer/tools/hdfs/`):
+
+```bash
+hdfs --daemon start namenode
+hdfs --daemon start datanode
+hdfs dfsadmin -safemode leave
+```
+
+Comprueba con `jps` (deben aparecer `NameNode` y `DataNode`) y con
+`hdfs dfs -ls /`.
+
+`entorno.sh` sigue funcionando por sí solo (detecta y configura Java, Hadoop,
+venv y PostgreSQL), pero si ya cargaste `env.sh` no hace falta que vuelva a
+instalar nada.
+
 ## 2. Camino rápido
 
 ```bash
@@ -154,6 +190,8 @@ ol_detectar_pg
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
+| `hdfs: command not found` | El entorno no está cargado | `source ../bigdata-installer/bin/env.sh` |
+| `Name node is in safe mode` | HDFS arrancó en modo seguro | `hdfs dfsadmin -safemode leave` |
 | `Faltan los CSV en data/ y no hay dumps` | No existe `dump/raw/*.tsv.gz` | Revisa `dump/README.md` y restaura los dumps |
 | `ModuleNotFoundError: pyspark` | Se usó el Python del sistema | Ejecuta `source entorno.sh && ol_detectar_venv "pyspark"` |
 | HDFS no responde | NameNode/DataNode parados | `hdfs/cargar_gold.sh` intenta arrancarlos; revisa los logs |
