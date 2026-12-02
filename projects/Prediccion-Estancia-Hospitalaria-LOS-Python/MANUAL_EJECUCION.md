@@ -7,7 +7,8 @@ modelo.
 ## 1. Requisitos
 
 - Python 3.9+ y Java 17.
-- `pandas`, `openpyxl` y `pyspark==3.5.3`.
+- `pandas`, `openpyxl`, `pyspark==3.5.3` y `setuptools` (en Python 3.12 aporta
+  el módulo `distutils` que PySpark 3.5.3 necesita).
 - Hadoop/HDFS opcional; sin HDFS el proyecto funciona en local.
 - Para la parte de Airflow: Docker o Podman con Compose.
 
@@ -17,13 +18,51 @@ Todos los comandos parten de la raíz del proyecto:
 cd projects/Prediccion-Estancia-Hospitalaria-LOS-Python
 ```
 
+### 1.1. Java y Hadoop locales
+
+Las herramientas se instalan una sola vez con el repositorio
+[`bigdata-installer`](../bigdata-installer/), que deja Java, Hadoop,
+Spark, Hive y Airflow en `../bigdata-installer/tools` y genera un `env.sh` con las rutas. En
+cada terminal, cárgalo antes de usar el proyecto:
+
+```bash
+# Solo la primera vez, si aún no está instalado:
+#   cd ../bigdata-installer && ./install.sh
+source ../bigdata-installer/bin/env.sh
+```
+
+Así `java`, `hdfs`, `spark-submit` y `spark-sql` quedan disponibles sin exportar
+rutas a mano.
+
+Comprueba que responden:
+
+```bash
+java -version
+hdfs version
+```
+
+Si `hdfs dfs -ls /` falla porque los demonios están parados, arráncalos y sal
+del modo seguro (el NameNode ya está formateado en `../bigdata-installer/tools/hdfs/`):
+
+```bash
+hdfs --daemon start namenode
+hdfs --daemon start datanode
+hdfs dfsadmin -safemode leave
+```
+
+Comprueba con `jps` (deben aparecer `NameNode` y `DataNode`) y con
+`hdfs dfs -ls /`.
+
+Si no cargas el entorno, el proyecto funciona igual en local (Opción B del
+paso 4).
+
 ## 2. Preparar el entorno Python
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install --upgrade pip
-python3 -m pip install pandas openpyxl pyspark==3.5.3
+python3 -m pip install pandas openpyxl pyspark==3.5.3 setuptools
 ```
 
 ## 3. Convertir el Excel y subirlo a HDFS
@@ -171,9 +210,13 @@ hdfs dfs -rm -r -f /user/hdoop/hospital/output/model
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
+| `hdfs: command not found` | El entorno no está cargado | `source ../bigdata-installer/bin/env.sh` |
+| `Name node is in safe mode` | HDFS arrancó en modo seguro | `hdfs dfsadmin -safemode leave` |
 | `ModuleNotFoundError: pandas` | Se usa el Python del sistema | Activa el venv o instala las dependencias |
 | `Path does not exist` | Falta el CSV o la ruta HDFS | Ejecuta primero `xlsx_to_hdfs_pipeline.py` |
-| `Java gateway process exited` | Java no está configurado | Exporta `JAVA_HOME` y comprueba `java -version` |
+| `Java gateway process exited` | Java no está configurado | Carga `env.sh` y comprueba `java -version` |
+| `ModuleNotFoundError: No module named 'distutils'` | PySpark 3.5.3 en Python 3.12 sin `setuptools` | `.venv/bin/python -m pip install setuptools` |
+| `java.lang.OutOfMemoryError: Java heap space` durante el entrenamiento | El driver de Spark tiene 1 GB por defecto | El instalador fija `spark.driver.memory 4g` en `tools/spark-3.5.5-bin-hadoop3/conf/spark-defaults.conf`; ejecuta `./install.sh` en `bigdata-installer` si falta |
 | El DAG no aparece | Airflow no montó `dags/` | Revisa los volúmenes de `airflow/docker-compose.yml` |
 | El puerto 8080 está ocupado | Otro servicio usa ese puerto | Cambia el mapeo en el compose |
 | El puerto 5432 está ocupado | PostgreSQL local activo | Detén el servicio local o cambia el mapeo |
