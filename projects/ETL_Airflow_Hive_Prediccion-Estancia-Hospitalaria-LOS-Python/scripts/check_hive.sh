@@ -4,6 +4,12 @@ set -euo pipefail
 PROJECT_DIR="${PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$PROJECT_DIR"
 
+if command -v spark-sql >/dev/null 2>&1; then
+  spark-sql -e "SHOW DATABASES" >/dev/null
+  echo "Hive disponible vía Spark SQL."
+  exit 0
+fi
+
 if command -v hive >/dev/null 2>&1; then
   hive -e "SHOW DATABASES" >/dev/null
   echo "Hive disponible."
