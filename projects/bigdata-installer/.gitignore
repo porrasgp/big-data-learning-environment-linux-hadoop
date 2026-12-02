@@ -1,0 +1,4 @@
+# Herramientas instaladas (JDK, Hadoop, Spark, Hive, venvs, PostgreSQL, HDFS)
+tools/
+*.part
+*.log
