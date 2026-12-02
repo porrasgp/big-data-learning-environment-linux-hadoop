@@ -22,14 +22,10 @@ if [[ -z "${HOME:-}" ]]; then
 fi
 export HOME
 
-OL_TOOLS_DIR="${OL_TOOLS_DIR:-}"
-if [[ -z "$OL_TOOLS_DIR" ]]; then
-  if [[ -d "$HOME/Desktop" ]]; then
-    OL_TOOLS_DIR="$HOME/Desktop/opt"
-  else
-    OL_TOOLS_DIR="$HOME/opt"
-  fi
-fi
+# Herramientas dentro del repositorio: projects/bigdata-installer/tools
+# (Java, Hadoop, HDFS, Spark, Hive, PostgreSQL y venvs compartidos).
+OL_PROY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OL_TOOLS_DIR="${OL_TOOLS_DIR:-$(dirname "$OL_PROY_DIR")/bigdata-installer/tools}"
 
 ol_descargar() {
   local url="$1" dest="$2"
@@ -75,8 +71,8 @@ XML
     cat > "$conf/hdfs-site.xml" <<XML
 <configuration>
   <property><name>dfs.replication</name><value>1</value></property>
-  <property><name>dfs.namenode.name.dir</name><value>file://$HOME/hdfs/namenode</value></property>
-  <property><name>dfs.datanode.data.dir</name><value>file://$HOME/hdfs/datanode</value></property>
+  <property><name>dfs.namenode.name.dir</name><value>file://$OL_TOOLS_DIR/hdfs/namenode</value></property>
+  <property><name>dfs.datanode.data.dir</name><value>file://$OL_TOOLS_DIR/hdfs/datanode</value></property>
 </configuration>
 XML
   fi
@@ -110,9 +106,7 @@ ol_detectar_java() {
       "${OL_JAVA_HOME:-}" \
       "$OL_TOOLS_DIR/jdk" \
       "$OL_TOOLS_DIR"/jdk-* \
-      "$HOME"/opt/jdk-* \
-      "$HOME/.jdk"/jdk-* \
-      "$HOME"/jdk-*; do
+      "$OL_TOOLS_DIR"/amazon-corretto-17*; do
       [[ -n "$cand" && -x "$cand/bin/java" ]] && { encontrado="$cand"; break; }
     done
   fi
@@ -143,9 +137,7 @@ ol_detectar_hadoop() {
     for cand in \
       "${OL_HADOOP_HOME:-}" \
       "$OL_TOOLS_DIR/hadoop" \
-      "$OL_TOOLS_DIR"/hadoop-* \
-      "$HOME"/opt/hadoop-* \
-      "$HOME"/hadoop-*; do
+      "$OL_TOOLS_DIR"/hadoop-*; do
       [[ -n "$cand" && -x "$cand/bin/hdfs" ]] && { encontrado="$cand"; break; }
     done
   fi
@@ -199,20 +191,13 @@ ol_detectar_venv() {
 
   if ! ol_venv_valido "$venv" "$modulos"; then
     venv=""
-    for cand in \
-      "$HOME/venv-bigdata" \
-      "$HOME/Desktop/venv-bigdata" \
-      "$HOME/.local/share/Trash/files/venv-bigdata"; do
+    for cand in "$OL_TOOLS_DIR/venv-bigdata"; do
       if ol_venv_valido "$cand" "$modulos"; then venv="$cand"; break; fi
     done
   fi
 
   if [[ -z "$venv" ]]; then
-    if [[ -d "$HOME/Desktop" ]]; then
-      venv="$HOME/Desktop/venv-bigdata"
-    else
-      venv="$HOME/venv-bigdata"
-    fi
+    venv="$OL_TOOLS_DIR/venv-bigdata"
     ol_instalar_venv "$venv" "$modulos" || {
       echo "No encuentro ni pude crear un venv con $modulos" >&2
       return 1
@@ -227,12 +212,7 @@ ol_detectar_venv() {
 }
 
 ol_instalar_pg() {
-  local venv
-  if [[ -d "$HOME/Desktop" ]]; then
-    venv="${OL_PGVENV:-$HOME/Desktop/venv-pgtest}"
-  else
-    venv="${OL_PGVENV:-$HOME/venv-pgtest}"
-  fi
+  local venv="${OL_PGVENV:-$OL_TOOLS_DIR/venv-pgtest}"
   local cand
   echo "No hay psql: instalando binarios de PostgreSQL mediante pgserver..."
   python3 -m venv "$venv" || return 1
@@ -251,8 +231,8 @@ ol_detectar_pg() {
       PGBIN="$(dirname "$(command -v psql)")"
     else
       for cand in \
-        "$HOME/Desktop"/venv-pgtest/lib/python*/site-packages/pgserver/pginstall/bin \
-        "$HOME"/venv-pgtest/lib/python*/site-packages/pgserver/pginstall/bin; do
+        "$OL_TOOLS_DIR"/venv-pgtest/lib/python*/site-packages/pgserver/pginstall/bin \
+        "$OL_TOOLS_DIR"/venv-pg/lib/python*/site-packages/pgserver/pginstall/bin; do
         [[ -x "$cand/psql" && -x "$cand/initdb" ]] && { PGBIN="$cand"; break; }
       done
     fi
@@ -271,16 +251,12 @@ ol_detectar_pg() {
 
   PGDATA="${OL_PGDATA:-}"
   if [[ -z "$PGDATA" || ! -f "$PGDATA/PG_VERSION" ]]; then
-    for cand in \
-      "$HOME/pgdata" \
-      "$HOME/Desktop/opt/pgdata" \
-      "$HOME/Desktop/pgdata" \
-      "$HOME/opt/pgdata"; do
+    for cand in "$OL_TOOLS_DIR/pgdata"; do
       if [[ -f "$cand/PG_VERSION" ]]; then PGDATA="$cand"; break; fi
     done
   fi
   if [[ -z "${PGDATA:-}" || ! -f "$PGDATA/PG_VERSION" ]]; then
-    PGDATA="${OL_PGDATA:-$HOME/pgdata}"
+    PGDATA="${OL_PGDATA:-$OL_TOOLS_DIR/pgdata}"
     echo "No hay PGDATA válido: inicializando $PGDATA..."
     mkdir -p "$PGDATA"
     "$PGBIN/initdb" -D "$PGDATA" -U "$PGUSER" \
@@ -342,7 +318,7 @@ ol_preparar_dir_hdfs() {
   if [[ -n "${OL_HDFS_DATA_DIR:-}" ]]; then
     candidatos+=("$OL_HDFS_DATA_DIR/$nombre")
   fi
-  candidatos+=("$HOME/Desktop/hdfs/$nombre" "$HOME/hdfs/$nombre")
+  candidatos+=("$OL_TOOLS_DIR/hdfs/$nombre")
 
   for candidato in "${candidatos[@]}"; do
     [[ -n "$candidato" && -d "$candidato/current" ]] || continue
