@@ -1,0 +1,8 @@
+
+# Artefactos de ejecución de Spark/Derby
+derby.log
+metastore_db/
+spark-warehouse/
+.venv/
+logs/scheduler/
+__pycache__/
