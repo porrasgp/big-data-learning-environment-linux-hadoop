@@ -24,6 +24,22 @@ Además incluye:
 
 ---
 
+# ⚙️ Instalación del entorno
+
+El stack (Java, Hadoop/HDFS, Spark, Hive, PostgreSQL y Airflow) se instala y
+configura desde el repositorio hermano
+[`bigdata-installer`](projects/bigdata-installer/):
+
+```bash
+cd projects/bigdata-installer
+./install.sh
+source projects/bigdata-installer/tools/env.sh
+```
+
+Este repositorio queda para los proyectos, los manuales y las prácticas.
+
+---
+
 # 🛠️ Tecnologías
 
 - 🐘 Hadoop 3.5.0
