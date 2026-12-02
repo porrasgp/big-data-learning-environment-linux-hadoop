@@ -1,0 +1,98 @@
+name: openlibrary_airflow
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    args:
+      AIRFLOW_UID_BUILD: ${AIRFLOW_UID:-1000}
+  environment: &airflow-common-env
+    AIRFLOW_HOME: /opt/airflow
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+    AIRFLOW__LOGGING__BASE_LOG_FOLDER: /opt/airflow/logs
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "False"
+    OL_TOOLS_DIR: /opt/ol-tools
+    OL_HDFS_DATA_DIR: /opt/ol-hdfs
+    OL_PGDATA: /opt/ol-pgdata
+    PGHOST: localhost
+    PGPORT: "5434"
+    PGDATABASE: openlibrary
+    PGUSER: airflow
+    PROJECT_DIR: /opt/airflow/project
+  volumes: &airflow-common-volumes
+    - ./dags:/opt/airflow/dags:z
+    - ./scripts:/opt/airflow/scripts:ro,z
+    - ./logs:/opt/airflow/logs:z
+    - ./plugins:/opt/airflow/plugins:z
+    - ..:/opt/airflow/project:z
+    - ./runtime/ol-tools:/opt/ol-tools:z
+    - ./runtime/ol-hdfs:/home/airflow/hdfs:z
+    - ./runtime/ol-pgdata:/opt/ol-pgdata:z
+  userns_mode: keep-id
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: docker.io/library/postgres:15
+    container_name: openlibrary_airflow_postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: openlibrary_airflow_init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *airflow-common-env
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com \
+          --password "$${AIRFLOW_ADMIN_PASSWORD}" || true
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: openlibrary_airflow_webserver
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    ports:
+      - "8081:8080"
+    command: webserver
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: openlibrary_airflow_scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    command: scheduler
+
+volumes:
+  postgres-db-volume:

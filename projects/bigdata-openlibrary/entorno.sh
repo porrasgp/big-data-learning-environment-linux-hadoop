@@ -16,6 +16,12 @@
 
 OL_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Airflow puede ejecutar wrappers con un entorno mínimo.
+if [[ -z "${HOME:-}" ]]; then
+  HOME=/home/airflow
+fi
+export HOME
+
 OL_TOOLS_DIR="${OL_TOOLS_DIR:-}"
 if [[ -z "$OL_TOOLS_DIR" ]]; then
   if [[ -d "$HOME/Desktop" ]]; then
@@ -233,25 +239,25 @@ ol_instalar_pg() {
   "$venv/bin/python3" -m pip install --upgrade pip >/dev/null 2>&1 || true
   "$venv/bin/python3" -m pip install pgserver || return 1
   for cand in "$venv"/lib/python*/site-packages/pgserver/pginstall/bin; do
-    if [[ -x "$cand/psql" ]]; then PGBIN="$cand"; return 0; fi
+    if [[ -x "$cand/psql" && -x "$cand/initdb" ]]; then PGBIN="$cand"; return 0; fi
   done
   return 1
 }
 
 ol_detectar_pg() {
   PGBIN="${OL_PGBIN:-}"
-  if [[ -z "$PGBIN" || ! -x "$PGBIN/psql" ]]; then
-    if command -v psql >/dev/null 2>&1; then
+  if [[ -z "$PGBIN" || ! -x "$PGBIN/psql" || ! -x "$PGBIN/initdb" ]]; then
+    if command -v psql >/dev/null 2>&1 && command -v initdb >/dev/null 2>&1; then
       PGBIN="$(dirname "$(command -v psql)")"
     else
       for cand in \
         "$HOME/Desktop"/venv-pgtest/lib/python*/site-packages/pgserver/pginstall/bin \
         "$HOME"/venv-pgtest/lib/python*/site-packages/pgserver/pginstall/bin; do
-        [[ -x "$cand/psql" ]] && { PGBIN="$cand"; break; }
+        [[ -x "$cand/psql" && -x "$cand/initdb" ]] && { PGBIN="$cand"; break; }
       done
     fi
   fi
-  if [[ -z "${PGBIN:-}" || ! -x "$PGBIN/psql" ]]; then
+  if [[ -z "${PGBIN:-}" || ! -x "$PGBIN/psql" || ! -x "$PGBIN/initdb" ]]; then
     ol_instalar_pg || {
       echo "No encuentro ni pude instalar psql (usa OL_PGBIN=/ruta/al/bin)" >&2
       return 1
